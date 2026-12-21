@@ -1,4 +1,6 @@
-# Estado técnico · 0.1.0-alpha.1
+# Registro histórico · 0.1.0-alpha.1
+
+Estado actual: [versión 0.2.0-alpha.1](validacion-02.md). Las limitaciones y mediciones siguientes corresponden a la versión anterior.
 
 Nombre propuesto: FoliVoz. La consulta de repositorios de GitHub `folivoz in:name` no devolvió resultados al elegirlo; no es una validación de marcas. [Investigación y decisiones](../research/decisiones.md) · [Licencias](../research/avisos.md) · [Voces](../voices/LICENSES.md).
 

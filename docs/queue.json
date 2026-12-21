@@ -1,0 +1,10 @@
+{
+  "rows": {
+    "median_ms": 28.1449,
+    "peak_python_bytes": 17039412
+  },
+  "summaries": {
+    "median_ms": 0.4591,
+    "peak_python_bytes": 12758
+  }
+}

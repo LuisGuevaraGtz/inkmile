@@ -1,4 +1,4 @@
-# Compilar FoliVoz 0.1.0-alpha.1
+# Compilar FoliVoz 0.2.0-alpha.1
 
 Ejecuta los comandos desde la raíz del repositorio en el sistema de destino, con Python 3.11 de 64 bits. No hay compilación cruzada. Usa una copia de trabajo limpia: PyInstaller reemplaza `dist/FoliVoz` y utiliza `build/` para los archivos intermedios.
 
@@ -32,8 +32,8 @@ Cada destino vuelve a generar la carpeta completa desde `main.py`, con Piper, ON
 | Sistema | Comando | Resultado |
 | --- | --- | --- |
 | Ambos | `python distribution/build.py onedir` | `dist/FoliVoz/` |
-| Windows x64 | `python distribution/build.py installer` | `dist/installer/FoliVoz-0.1.0-alpha.1-Setup.exe` |
-| Linux x86_64 | `python distribution/build.py appimage` | `dist/appimage/FoliVoz-0.1.0-alpha.1-x86_64.AppImage` |
+| Windows x64 | `python distribution/build.py installer` | `dist/installer/FoliVoz-0.2.0-alpha.1-Setup.exe` |
+| Linux x86_64 | `python distribution/build.py appimage` | `dist/appimage/FoliVoz-0.2.0-alpha.1-x86_64.AppImage` |
 
 **Windows:** prepara Inno Setup 6.3 o posterior con español y `ISCC.exe` en PATH. El instalador es por usuario, sin elevación. Usa una carpeta exclusiva de la aplicación: al actualizar, el instalador retira copias antiguas de `ffmpeg.exe` y `ffprobe.exe`.
 
