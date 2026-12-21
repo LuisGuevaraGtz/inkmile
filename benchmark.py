@@ -94,7 +94,7 @@ def bench(root, key, dest, kbps, threads):
         proc.cpu_percent()
         t = time.perf_counter()
         book = timed("extract_s", store.prepare)(i)
-        book.update(author="FoliVoz", cover=art)
+        book.update(author="InkMile", cover=art)
         store.edit(i, book)
         with (
             patch.object(voices, "load", timed("load_s", load)),
@@ -129,7 +129,7 @@ def bench(root, key, dest, kbps, threads):
         assert len(info["chapters"]) == 2 and any(
             s["disposition"]["attached_pic"] for s in info["streams"]
         )
-        assert info["format"]["tags"]["artist"] == "FoliVoz"
+        assert info["format"]["tags"]["artist"] == "InkMile"
         subprocess.run(
             [
                 "ffmpeg",

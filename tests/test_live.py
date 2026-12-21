@@ -1,4 +1,4 @@
-"""Opt-in integration: point FOLIVOZ_TEST_MODELS at the directory containing voices/."""
+"""Opt-in integration: point INKMILE_TEST_MODELS at the directory containing voices/."""
 
 import os
 import sys
@@ -12,7 +12,7 @@ from PySide6.QtWidgets import QApplication
 from PySide6.QtTest import QTest
 
 pytestmark = pytest.mark.skipif(
-    not os.getenv("FOLIVOZ_TEST_MODELS"), reason="needs local Piper models"
+    not os.getenv("INKMILE_TEST_MODELS"), reason="needs local Piper models"
 )
 
 
@@ -25,7 +25,7 @@ def test_kill(tmp_path):
     path = tmp_path / "book.md"
     path.write_text(SAMPLES[key][1], encoding="utf8")
     shutil.copytree(
-        Path(os.environ["FOLIVOZ_TEST_MODELS"]) / "voices", tmp_path / "voices"
+        Path(os.environ["INKMILE_TEST_MODELS"]) / "voices", tmp_path / "voices"
     )
     store = core.Store(tmp_path)
     i = store.add(path)
@@ -75,7 +75,7 @@ def test_window(tmp_path, monkeypatch):
     monkeypatch.setattr(socket.socket, "connect", offline)
     app = QApplication.instance() or QApplication([])
     shutil.copytree(
-        Path(os.environ["FOLIVOZ_TEST_MODELS"]) / "voices", tmp_path / "voices"
+        Path(os.environ["INKMILE_TEST_MODELS"]) / "voices", tmp_path / "voices"
     )
     store = core.Store(tmp_path)
     w = ui.Window(store)
@@ -99,7 +99,7 @@ def test_window(tmp_path, monkeypatch):
     assert [r["status"] for r in store.rows()] == ["done", "done"], [
         (r["detail"], r["status"]) for r in store.rows()
     ]
-    if os.getenv("FOLIVOZ_SCREENSHOTS"):
+    if os.getenv("INKMILE_SCREENSHOTS"):
         for dark, name in [(False, "claro"), (True, "oscuro")]:
             if w.dark != dark:
                 w.switch()

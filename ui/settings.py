@@ -194,7 +194,7 @@ class Settings:
         if (
             QMessageBox.question(
                 self,
-                "FoliVoz",
+                "InkMile",
                 self.t(
                     "¿Restablecer narración, carpeta y reglas de pronunciación?",
                     "Reset narration, output folder and pronunciation rules?",
@@ -247,7 +247,7 @@ class Settings:
         if (
             self.local
             and QMessageBox.question(
-                self, "FoliVoz", self.t("¿Eliminar voz?", "Delete voice?")
+                self, "InkMile", self.t("¿Eliminar voz?", "Delete voice?")
             )
             != QMessageBox.Yes
         ):
@@ -368,7 +368,7 @@ class Settings:
             ]
             if any(len(x) != 2 or not x[0] for x in entries):
                 QMessageBox.warning(
-                    d, "FoliVoz", t("Usa palabra=reemplazo", "Use word=replacement")
+                    d, "InkMile", t("Usa palabra=reemplazo", "Use word=replacement")
                 )
                 continue
             self.prefs.update(

@@ -44,7 +44,7 @@ def main():
             auto_voice=True,
         )
         book = store.prepare(job)
-        book.update(cover=cover(), author="FoliVoz")
+        book.update(cover=cover(), author="InkMile")
         store.edit(job, book)
         stop = threading.Event()
         update = store.update

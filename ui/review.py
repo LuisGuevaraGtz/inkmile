@@ -112,7 +112,7 @@ class Editor(QDialog):
 
     def pick(self):
         path = QFileDialog.getOpenFileName(
-            self, "FoliVoz", "", "PNG / JPEG (*.jpg *.jpeg *.png)"
+            self, "InkMile", "", "PNG / JPEG (*.jpg *.jpeg *.png)"
         )[0]
         if path:
             try:
@@ -121,7 +121,7 @@ class Editor(QDialog):
                     raise ValueError(self.t("Imagen inválida", "Invalid image"))
                 self.cover(data)
             except Exception as e:
-                QMessageBox.warning(self, "FoliVoz", str(e))
+                QMessageBox.warning(self, "InkMile", str(e))
 
     def check(self, item):
         key = id(self.chapters[self.list.row(item)])
@@ -196,7 +196,7 @@ class Editor(QDialog):
             if not left.strip() or not right.strip():
                 QMessageBox.information(
                     self,
-                    "FoliVoz",
+                    "InkMile",
                     self.t(
                         "Coloca el cursor entre dos fragmentos de texto.",
                         "Place the cursor between two passages.",
@@ -230,13 +230,13 @@ class Editor(QDialog):
         if not included:
             QMessageBox.warning(
                 self,
-                "FoliVoz",
+                "InkMile",
                 self.t("Marca al menos un capítulo", "Check at least one chapter"),
             )
             return
         if any(not c["text"].strip() for c in included):
             QMessageBox.warning(
-                self, "FoliVoz", self.t("Hay capítulos vacíos", "Empty chapters")
+                self, "InkMile", self.t("Hay capítulos vacíos", "Empty chapters")
             )
             return
         try:
@@ -247,7 +247,7 @@ class Editor(QDialog):
                 self.key, dict(self.book, chapters=included, omitted=omitted)
             )
         except Exception as e:
-            QMessageBox.warning(self, "FoliVoz", str(e))
+            QMessageBox.warning(self, "InkMile", str(e))
             return
         self.parent().refresh()
         self.accept()

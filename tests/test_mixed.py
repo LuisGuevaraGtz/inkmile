@@ -15,14 +15,14 @@ import ui
 from benchmark import SAMPLES
 
 
-@pytest.mark.skipif(not os.getenv("FOLIVOZ_TEST_MODELS"), reason="needs both voices")
+@pytest.mark.skipif(not os.getenv("INKMILE_TEST_MODELS"), reason="needs both voices")
 def test_mixed(tmp_path, monkeypatch):
     def blocked(*args, **kwargs):
         raise AssertionError("unexpected network")
 
     monkeypatch.setattr(socket.socket, "connect", blocked)
     shutil.copytree(
-        Path(os.environ["FOLIVOZ_TEST_MODELS"]) / "voices", tmp_path / "voices"
+        Path(os.environ["INKMILE_TEST_MODELS"]) / "voices", tmp_path / "voices"
     )
     app = QApplication.instance() or QApplication([])
     store = core.Store(tmp_path)

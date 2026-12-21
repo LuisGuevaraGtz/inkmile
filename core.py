@@ -460,7 +460,7 @@ class Store:
         )
         if re.match(r"(?i)^(con|prn|aux|nul|com\d|lpt\d)(\.|$)", name):
             name = "_" + name
-        with TemporaryDirectory(dir=dest, prefix=".folivoz-") as directory:
+        with TemporaryDirectory(dir=dest, prefix=".inkmile-") as directory:
             tmp = Path(directory) / "audio.m4b"
             mux.encode(
                 parts,

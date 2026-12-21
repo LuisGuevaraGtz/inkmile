@@ -87,7 +87,7 @@ class Window(Settings, QMainWindow):
         self.stop = Event()
         self.closing = False
         self.load()
-        self.setWindowTitle("FoliVoz")
+        self.setWindowTitle("InkMile")
         self.setAcceptDrops(True)
         self.resize(1120, 740)
         self.build()
@@ -113,7 +113,7 @@ class Window(Settings, QMainWindow):
         main = QVBoxLayout(body)
         main.setContentsMargins(24, 20, 24, 20)
         main.setSpacing(16)
-        logo = QLabel("FoliVoz")
+        logo = QLabel("InkMile")
         logo.setObjectName("brand")
         header = line(
             main,
@@ -244,7 +244,7 @@ class Window(Settings, QMainWindow):
         self.add_paths(
             QFileDialog.getOpenFileNames(
                 self,
-                "FoliVoz",
+                "InkMile",
                 "",
                 "Documents (" + " ".join("*" + x for x in self.extensions) + ")",
             )[0]
@@ -426,7 +426,7 @@ class Window(Settings, QMainWindow):
     def confirm(self, text):
         return (
             QMessageBox.question(
-                self, "FoliVoz", text, QMessageBox.Yes | QMessageBox.No, QMessageBox.No
+                self, "InkMile", text, QMessageBox.Yes | QMessageBox.No, QMessageBox.No
             )
             == QMessageBox.Yes
         )
