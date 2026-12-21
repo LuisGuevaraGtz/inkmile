@@ -177,3 +177,79 @@ def test_queue(window):
     assert all(t is not threading.main_thread() for _, _, t in w.store.calls)
     w.remove.click()
     assert w.table.rowCount() == 1
+
+
+def test_light_refresh_and_progress(window):
+    w = window
+    w.store.summaries = w.store.rows
+    w.store.rows = lambda: pytest.fail("decoded the entire library")
+    w.add_paths(["chapter.txt"])
+    w.store.data[0].update(progress=37, status="paused")
+    w.refresh()
+    assert w.progress.value() == 37
+    w.start.click()
+    wait(lambda: not w.worker)
+    assert w.progress.value() == 100
+
+
+def test_checkpoint_consent(window, monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+
+    w = window
+    w.add_paths(["chapter.txt"])
+    w.store.data[0].update(status="paused", progress=30, settings=w.options())
+    w.refresh()
+    questions = []
+
+    def decline(*args):
+        questions.append(args[2])
+        return QMessageBox.No
+
+    monkeypatch.setattr(QMessageBox, "question", decline)
+    w.speed.setValue(1.5)
+    w.start.click()
+    wait(lambda: not w.worker)
+    w.remove.click()
+    assert len(questions) == 2
+    assert not w.store.calls and w.store.data
+
+
+def test_open_folder(window, monkeypatch):
+    from PySide6.QtGui import QDesktopServices
+
+    w = window
+    w.add_paths(["a.txt"])
+    w.store.data[0].update(output=str(w.store.root / "a.m4b"), status="done")
+    w.refresh()
+    urls = []
+    monkeypatch.setattr(
+        QDesktopServices, "openUrl", lambda url: urls.append(url) or True
+    )
+    w.open_folder.click()
+    assert urls == [QUrl.fromLocalFile(str(w.store.root))]
+
+
+def test_close_during_batch(window):
+    w = window
+    w.add_paths(["a.txt", "b.txt"])
+    w.start.click()
+    assert not w.close()
+    wait(lambda: not w.worker)
+    assert not w.isVisible() and not w.batch
+    assert len(w.store.calls) == 1
+
+
+def test_compact_keyboard(window):
+    from PySide6.QtCore import Qt
+
+    w = window
+    w.add_paths(["a.txt", "b.txt"])
+    w.resize(850, 600)
+    QApplication.processEvents()
+    assert w.table.isColumnHidden(4)
+    w.table.setFocus()
+    QTest.keyClick(w.table, Qt.Key_Up, Qt.AltModifier)
+    wait(lambda: w.store.data[0]["id"] == "b")
+    w.resize(1120, 740)
+    QApplication.processEvents()
+    assert not w.table.isColumnHidden(4)

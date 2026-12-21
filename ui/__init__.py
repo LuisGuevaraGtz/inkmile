@@ -1,6 +1,6 @@
 from pathlib import Path
 from threading import Event
-from PySide6.QtCore import Qt, QUrl, QThread, QTimer
+from PySide6.QtCore import Qt, QUrl, QThread, QTimer, Slot
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QMainWindow,
@@ -15,7 +15,13 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
     QFileDialog,
     QApplication,
+    QScrollArea,
+    QFrame,
+    QProgressBar,
+    QMessageBox,
+    QSizePolicy,
 )
+from . import style
 from .settings import Settings
 
 
@@ -57,6 +63,14 @@ def line(parent, *widgets):
     return row
 
 
+class QueueTable(QTableWidget):
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        width = self.viewport().width()
+        self.setColumnHidden(4, width < 590)
+        self.setColumnHidden(3, width < 500)
+
+
 class Window(Settings, QMainWindow):
     def __init__(self, store):
         super().__init__()
@@ -75,7 +89,7 @@ class Window(Settings, QMainWindow):
         self.load()
         self.setWindowTitle("FoliVoz")
         self.setAcceptDrops(True)
-        self.resize(1080, 680)
+        self.resize(1120, 740)
         self.build()
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.refresh)
@@ -84,10 +98,18 @@ class Window(Settings, QMainWindow):
     def t(self, es, en):
         return es if self.lang == "es" else en
 
+    def style_ui(self):
+        style.style_ui(self)
+
     def build(self):
         t = self.t
         body = QWidget()
-        self.setCentralWidget(body)
+        body.setObjectName("canvas")
+        scroll = QScrollArea()
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(body)
+        self.setCentralWidget(scroll)
         main = QVBoxLayout(body)
         main.setContentsMargins(24, 20, 24, 20)
         main.setSpacing(16)
@@ -100,22 +122,20 @@ class Window(Settings, QMainWindow):
             None,
         )
         split = QHBoxLayout()
+        split.setSpacing(20)
         main.addLayout(split, 1)
         left = QVBoxLayout()
         split.addLayout(left, 1)
         self.count = QLabel()
         self.count.setObjectName("heading")
-        line(
-            left,
-            self.count,
-            None,
-            button(
-                t("Pegar", "Paste"),
-                lambda: self.ingest(QApplication.clipboard().mimeData()),
-            ),
-            button(t("＋ Añadir", "＋ Add files"), self.browse),
+        self.paste = button(
+            t("Pegar", "Paste"),
+            lambda: self.ingest(QApplication.clipboard().mimeData()),
         )
-        self.table = q = QTableWidget(0, 5)
+        self.add = button(t("+ Añadir archivos", "+ Add files"), self.browse)
+        self.add.setObjectName("add")
+        line(left, self.count, None, self.paste, self.add)
+        self.table = q = QueueTable(0, 5)
         left.addWidget(q, 1)
         q.setHorizontalHeaderLabels(
             [
@@ -126,6 +146,7 @@ class Window(Settings, QMainWindow):
                 "ETA",
             ]
         )
+        q.horizontalHeader().setDefaultAlignment(Qt.AlignLeft | Qt.AlignVCenter)
         q.verticalHeader().hide()
         q.verticalHeader().setDefaultSectionSize(46)
         q.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
@@ -135,20 +156,40 @@ class Window(Settings, QMainWindow):
         q.setShowGrid(False)
         for i, width in enumerate([115, 100, 85, 85], 1):
             q.setColumnWidth(i, width)
-        self.empty = QLabel(
-            t("Suelta documentos aquí", "Drop documents here")
-            + "\n\n"
-            + "   ·   ".join(x[1:].upper() for x in self.extensions)
-        )
+        q.setAccessibleName(t("Cola de conversión", "Conversion queue"))
+        q.setMinimumSize(340, 160)
+        self.empty = QFrame()
         self.empty.setObjectName("empty")
-        self.empty.setAlignment(Qt.AlignCenter)
-        self.empty.setWordWrap(True)
+        guide = QVBoxLayout(self.empty)
+        guide.addStretch()
+        for name, text in [
+            ("emptyTitle", t("Suelta documentos aquí", "Drop documents here")),
+            (
+                "guide",
+                t(
+                    "Añade archivos o pega texto. Revisa los capítulos y elige una voz para crear un audiolibro M4B.",
+                    "Add files or paste text. Review chapters and choose a voice to create an M4B audiobook.",
+                ),
+            ),
+            ("hint", "   ·   ".join(x[1:].upper() for x in self.extensions)),
+        ]:
+            label = QLabel(text)
+            label.setObjectName(name)
+            label.setAlignment(Qt.AlignCenter)
+            label.setWordWrap(True)
+            guide.addWidget(label)
+        guide.addStretch()
         left.addWidget(self.empty, 1)
+        self.progress = QProgressBar()
+        self.progress.setTextVisible(False)
+        self.progress.setAccessibleName(t("Progreso del libro", "Book progress"))
+        left.addWidget(self.progress)
         self.detail = QLabel()
         self.detail.setTextFormat(Qt.PlainText)
-        self.detail.setTextFormat(Qt.PlainText)
-        self.detail.setMinimumWidth(0)
-        self.detail.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.detail.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.detail.setTextInteractionFlags(
+            Qt.TextSelectableByMouse | Qt.TextSelectableByKeyboard
+        )
         left.addWidget(self.detail)
         self.up = button("↑", lambda: self.change(-1))
         self.down = button("↓", lambda: self.change(1))
@@ -156,6 +197,7 @@ class Window(Settings, QMainWindow):
         self.retry = button(t("Reintentar", "Retry"), lambda: self.begin(True))
         self.open_file = button(t("Abrir", "Open"), self.open_output)
         self.review = button(t("Revisar", "Review"), self.prepare)
+        self.open_folder = button(t("Carpeta", "Folder"), self.open_directory)
         self.actions = line(
             left,
             self.review,
@@ -165,15 +207,35 @@ class Window(Settings, QMainWindow):
             None,
             self.retry,
             self.open_file,
+            self.open_folder,
         )
         self.start = button("", lambda: self.begin(False))
         self.start.setObjectName("primary")
         self.pause = button(t("Pausar", "Pause"), self.halt)
         self.note = QLabel()
         self.note.setTextFormat(Qt.PlainText)
-        self.note.setTextFormat(Qt.PlainText)
-        self.note.setMinimumWidth(0)
-        line(main, self.note, None, self.pause, self.start)
+        self.note.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.note.setTextInteractionFlags(
+            Qt.TextSelectableByMouse | Qt.TextSelectableByKeyboard
+        )
+        line(main, self.note, self.pause, self.start).setStretch(0, 1)
+        for control, key, title in [
+            (self.add, "Ctrl+O", self.add.text()),
+            (self.paste, "Ctrl+Shift+V", self.paste.text()),
+            (self.up, "Alt+Up", t("Mover arriba", "Move up")),
+            (self.down, "Alt+Down", t("Mover abajo", "Move down")),
+            (self.review, "Ctrl+R", self.review.text()),
+            (self.remove, "Ctrl+Delete", self.remove.text()),
+            (self.pause, "Ctrl+P", self.pause.text()),
+            (
+                self.open_folder,
+                "Ctrl+Shift+O",
+                t("Abrir carpeta de salida", "Open output folder"),
+            ),
+        ]:
+            control.setAccessibleName(title)
+            control.setShortcut(key)
+            control.setToolTip(f"{title}  ({key})")
         self.panel(header, split)
         q.itemSelectionChanged.connect(self.controls)
         self.refresh()
@@ -236,9 +298,17 @@ class Window(Settings, QMainWindow):
         if item:
             return item.data(Qt.UserRole)
 
+    def summaries(self):
+        read = getattr(self.store, "summaries", None)
+        return read() if read else self.store.rows()
+
     def refresh(self):
         q = self.table
-        rows = self.store.rows()
+        rows = self.summaries()
+        self.states = {r["status"] for r in rows}
+        self.active = next(
+            (r for r in rows if self.batch and r["id"] == self.batch[0]), None
+        )
         q.blockSignals(True)
         q.setRowCount(len(rows))
         q.setVisible(bool(rows))
@@ -295,10 +365,17 @@ class Window(Settings, QMainWindow):
         self.pause.setEnabled(
             bool(self.worker and self.batch and not self.stop.is_set())
         )
-        states = [
-            self.table.item(i, 0).data(Qt.UserRole)["status"]
-            for i in range(self.table.rowCount())
-        ]
+        states = self.states
+        active = self.active or r
+        self.progress.setVisible(bool(active))
+        self.progress.setValue(int(active["progress"]) if active else 0)
+        self.open_folder.setEnabled(bool(r and r["output"]))
+        for control in (self.up, self.down, self.review, self.remove, self.detail):
+            control.setVisible(bool(r))
+        self.open_folder.setVisible(bool(r and r["output"]))
+        self.open_file.setVisible(bool(r and r["output"]))
+        self.retry.setVisible(bool(r and r["status"] in ("paused", "error")))
+        self.pause.setVisible(bool(self.batch and self.worker))
         self.start.setEnabled(
             idle and any(s in ("pending", "paused", "ready", "error") for s in states)
         )
@@ -307,7 +384,14 @@ class Window(Settings, QMainWindow):
             if "paused" in states
             else self.t("Convertir cola", "Convert queue")
         )
+        self.start.setShortcut("Ctrl+Return")
+        self.start.setToolTip(self.start.text() + "  (Ctrl+Enter)")
         text = (r["detail"] or r["output"] or r["path"]) if r else ""
+        if r and r["status"] == "error":
+            text = (
+                self.t("Revisa el archivo y reintenta: ", "Check the file and retry: ")
+                + text
+            )
         self.detail.setText(
             self.fontMetrics().elidedText(
                 text, Qt.ElideMiddle, max(200, self.table.width() - 20)
@@ -316,10 +400,52 @@ class Window(Settings, QMainWindow):
         self.detail.setToolTip(text)
 
     def open_output(self):
-        if not QDesktopServices.openUrl(QUrl.fromLocalFile(self.current()["output"])):
-            self.message(self.t("No se pudo abrir", "Could not open file"))
+        self._open(False)
+
+    def open_directory(self):
+        self._open(True)
+
+    def _open(self, folder):
+        r = self.current()
+        if not r or not r["output"]:
+            return
+        path = Path(r["output"]).absolute()
+        if folder:
+            path = path.parent
+        if not path.exists() or not QDesktopServices.openUrl(
+            QUrl.fromLocalFile(str(path))
+        ):
+            self.message(
+                self.t(
+                    "Comprueba la ruta y los permisos: ",
+                    "Check the path and permissions: ",
+                )
+                + str(path)
+            )
+
+    def confirm(self, text):
+        return (
+            QMessageBox.question(
+                self, "FoliVoz", text, QMessageBox.Yes | QMessageBox.No, QMessageBox.No
+            )
+            == QMessageBox.Yes
+        )
 
     def change(self, d):
+        r = self.current()
+        if self.worker or not r:
+            return
+        if (
+            not d
+            and r["status"] == "paused"
+            and not self.confirm(
+                self.t(
+                    "Se perderá el audio parcial. ¿Quitar el libro en pausa?",
+                    "Removing this paused book discards partial audio. Remove it?",
+                )
+            )
+        ):
+            return
         i = self.table.currentRow()
         key = self.current()["id"]
         try:
@@ -333,32 +459,58 @@ class Window(Settings, QMainWindow):
             self.message(str(e))
 
     def begin(self, single):
-        if self.worker:
+        if self.worker or self.closing:
             return
-        if not self.local:
+        if not self.local and not self.auto_voice.isChecked():
             self.message(self.t("Descarga una voz primero", "Download a voice first"))
             return
-        self.save()
         self.settings = self.options()
+        rows = [self.current()] if single else self.summaries()
+        jobs = [
+            r
+            for r in rows
+            if r and r["status"] in ("pending", "ready", "paused", "error")
+        ]
+        if not jobs:
+            return
+        invalidated = any(
+            r["status"] == "paused"
+            and any(
+                value != self.settings.get(k)
+                for k, value in (r.get("settings") or {}).items()
+                if k
+                in ("voice", "speed", "rules", "auto_voice", "paragraph", "chapter")
+            )
+            for r in jobs
+        )
+        if invalidated and not self.confirm(
+            self.t(
+                "Los ajustes cambiaron. Puede ser necesario volver a narrar partes ya guardadas. ¿Continuar?",
+                "Settings changed. Saved audio may need to be generated again. Continue?",
+            )
+        ):
+            return
+        if not self.settings["dest"]:
+            self.message(
+                self.t("Elige una carpeta de salida", "Choose an output folder")
+            )
+            self.dest.setFocus()
+            return
+        self.save()
         try:
             Path(self.settings["dest"]).mkdir(parents=True, exist_ok=True)
         except OSError as e:
-            self.message(str(e))
+            self.message(
+                self.t("Elige otra carpeta: ", "Choose another output folder: ")
+                + str(e)
+            )
             return
         self.stop.clear()
-        self.batch = (
-            [self.current()["id"]]
-            if single
-            else [
-                r["id"]
-                for r in self.store.rows()
-                if r["status"] in ("pending", "ready", "paused", "error")
-            ]
-        )
+        self.batch = [r["id"] for r in jobs]
         self.advance()
 
     def advance(self, *args):
-        if self.stop.is_set():
+        if self.stop.is_set() or self.closing:
             self.batch.clear()
         if self.batch:
             key = self.batch[0]
@@ -374,33 +526,52 @@ class Window(Settings, QMainWindow):
         self.message(self.t("Pausando…", "Pausing…"))
 
     def work(self, fn, callback, label):
-        if self.worker:
+        if self.worker or self.closing:
             return
         self.message(label)
         self.callback = callback
         self.worker = Task(fn)
-        self.worker.finished.connect(self.finished)
-        self.timer.start()
+        self.worker.finished.connect(self.finished, Qt.QueuedConnection)
+        if self.batch or callback == self.advance:
+            self.timer.start()
         self.worker.start()
         self.controls()
 
+    @Slot()
     def finished(self):
         task = self.worker
+        if task is None or self.sender() is not task:
+            return
+        callback = self.callback
         task.wait()
         self.timer.stop()
         self.worker = None
         task.deleteLater()
-        self.message(task.error or "")
+        self.message(
+            (
+                self.t("Revisa los ajustes y reintenta: ", "Check settings and retry: ")
+                + task.error
+            )
+            if task.error
+            else ""
+        )
         if self.closing:
+            self.batch.clear()
             self.close()
             return
         if self.batch:
             self.batch.pop(0)
+        if self.stop.is_set():
+            self.batch.clear()
         self.refresh()
-        if not task.error or self.callback == self.advance:
-            self.callback(task.result)
+        if not task.error or callback == self.advance:
+            try:
+                callback(task.result)
+            except Exception as exc:
+                self.message(str(exc))
 
     def closeEvent(self, event):
+        self.stop_preview()
         if self.worker:
             self.closing = True
             self.halt()
@@ -421,7 +592,10 @@ class Window(Settings, QMainWindow):
     def show_book(self, key):
         from .review import Editor
 
-        book = next(r["book"] for r in self.store.rows() if r["id"] == key)
+        if hasattr(self.store, "get"):
+            book = self.store.get(key)["book"]
+        else:
+            book = next(r["book"] for r in self.store.rows() if r["id"] == key)
         if book:
             self.editor = Editor(self, key, book)
             self.editor.open()

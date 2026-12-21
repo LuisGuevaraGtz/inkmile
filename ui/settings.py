@@ -18,12 +18,51 @@ from PySide6.QtWidgets import (
 )
 
 
+def validated(data):
+    if not isinstance(data, dict):
+        return {}
+    p = {
+        k: data[k]
+        for k in ("dark", "auto_voice", "normalize")
+        if type(data.get(k)) is bool
+    }
+    if data.get("lang") in ("es", "en"):
+        p["lang"] = data["lang"]
+    for k in ("voice", "dest"):
+        value = data.get(k)
+        if isinstance(value, str) and value.strip() and value.isprintable():
+            p[k] = value
+    for k, choices in [
+        ("kbps", (48, 64, 96)),
+        ("threads", range(1, 33)),
+        ("paragraph", range(10001)),
+        ("chapter", range(10001)),
+    ]:
+        if type(data.get(k)) is int and data[k] in choices:
+            p[k] = data[k]
+    speed = data.get("speed")
+    if type(speed) in (int, float) and 0.5 <= speed <= 2:
+        p["speed"] = speed
+    rules = data.get("rules")
+    if isinstance(rules, dict):
+        p["rules"] = {
+            k: v
+            for k, v in rules.items()
+            if k.strip()
+            and "=" not in k
+            and k.isprintable()
+            and isinstance(v, str)
+            and v.isprintable()
+        }
+    return p
+
+
 class Settings:
     def load(self):
         self.path = self.store.root / "preferences.json"
         try:
-            self.prefs = json.loads(self.path.read_text("utf8"))
-        except (ValueError, OSError):
+            self.prefs = validated(json.loads(self.path.read_text("utf8")))
+        except (ValueError, OSError, RecursionError):
             self.prefs = {}
         self.lang = self.prefs.get("lang", "es")
         self.dark = self.prefs.get("dark", False)
@@ -39,7 +78,8 @@ class Settings:
             normalize=self.norm.isChecked(),
             paragraph=p.get("paragraph", 350),
             chapter=p.get("chapter", 1200),
-            threads=p.get("threads", 2),
+            threads=self.profile.currentData(),
+            auto_voice=self.auto_voice.isChecked(),
             rules=p.get("rules", {}),
         )
 
@@ -71,15 +111,25 @@ class Settings:
         self.side.setFixedWidth(310)
         split.addWidget(self.side)
         v = QVBoxLayout(self.side)
-        v.setContentsMargins(18, 18, 18, 18)
-        v.setSpacing(10)
+        v.setContentsMargins(14, 14, 14, 14)
+        v.setSpacing(6)
         title = QLabel(t("Narración", "Narration"))
         title.setObjectName("heading")
         v.addWidget(title)
         self.voice = QComboBox()
         v.addWidget(self.voice)
         for k, m in self.voices.CATALOG.items():
-            self.voice.addItem(m["lang"].upper() + "   ·   " + m["label"], k)
+            name = {
+                "es_MX-ald-medium": "Ald",
+                "es_MX-claude-high": "Claude",
+                "en_US-ljspeech-medium": "LJ",
+                "en_US-joe-medium": "Joe",
+            }.get(k, m["label"])
+            language = {
+                "es": t("Español · MX", "Spanish · MX"),
+                "en": t("Inglés · EE. UU.", "English · US"),
+            }.get(m["lang"], m["lang"].upper())
+            self.voice.addItem(f"{name}   ·   {language}", k)
         self.voice.setCurrentIndex(max(0, self.voice.findData(p.get("voice", ""))))
         self.voice.currentIndexChanged.connect(self.voice_state)
         self.avail = QLabel()
@@ -87,6 +137,25 @@ class Settings:
         self.install = button("", self.manage)
         self.preview = button(t("Escuchar", "Preview"), self.sample)
         line(v, self.install, self.preview)
+        self.preview.setToolTip(
+            t(
+                "Escucha el libro seleccionado con esta voz",
+                "Hear the selected book with this voice",
+            )
+        )
+        self.auto_voice = QCheckBox(
+            t("Elegir voz según el idioma", "Match voice to book language")
+        )
+        self.auto_voice.setToolTip(
+            t(
+                "Al convertir, usa una voz instalada del idioma del libro.",
+                "Use an installed voice in the book’s language during conversion.",
+            )
+        )
+        self.auto_voice.setChecked(p.get("auto_voice", False))
+        self.auto_voice.toggled.connect(self.voice_state)
+        v.addWidget(self.auto_voice)
+        v.addSpacing(4)
         self.speed = QDoubleSpinBox()
         self.speed.setRange(0.5, 2)
         self.speed.setSingleStep(0.05)
@@ -100,13 +169,49 @@ class Settings:
         self.norm = QCheckBox(t("Normalizar volumen", "Normalize volume"))
         self.norm.setChecked(p.get("normalize", True))
         v.addWidget(self.norm)
+        self.profile = QComboBox()
+        for name, count in [
+            (t("Ahorro", "Eco"), 1),
+            (t("Equilibrado", "Balanced"), 2),
+            (t("Rendimiento", "Performance"), 4),
+        ]:
+            self.profile.addItem(name, count)
+        threads = p.get("threads", 2)
+        self.profile.setCurrentIndex(0 if threads == 1 else 1 if threads == 2 else 2)
+        line(v, QLabel(t("Recursos", "Resources")), None, self.profile)
         v.addStretch()
         v.addWidget(QLabel(t("Carpeta de salida", "Output folder")))
         self.dest = QLineEdit(p.get("dest", str(self.store.root / "M4B")))
-        line(v, self.dest, button("…", self.folder))
-        v.addWidget(button(t("Opciones avanzadas", "Advanced settings"), self.advanced))
+        browse = button("…", self.folder)
+        browse.setAccessibleName(t("Elegir carpeta", "Choose folder"))
+        line(v, self.dest, browse)
+        self.reset = button(t("Restablecer", "Reset"), self.reset_defaults)
+        line(v, button(t("Avanzado", "Advanced"), self.advanced), self.reset)
         self.voice_state()
         self.style_ui()
+
+    def reset_defaults(self):
+        if (
+            QMessageBox.question(
+                self,
+                "FoliVoz",
+                self.t(
+                    "¿Restablecer narración, carpeta y reglas de pronunciación?",
+                    "Reset narration, output folder and pronunciation rules?",
+                ),
+            )
+            != QMessageBox.Yes
+        ):
+            return
+        self.prefs.clear()
+        self.voice.setCurrentIndex(0)
+        self.auto_voice.setChecked(False)
+        self.speed.setValue(1)
+        self.rate.setCurrentText("64")
+        self.norm.setChecked(True)
+        self.profile.setCurrentIndex(1)
+        self.dest.setText(str(self.store.root / "M4B"))
+        self.save()
 
     def folder(self):
         d = QFileDialog.getExistingDirectory(self, "M4B", self.dest.text())
@@ -135,7 +240,7 @@ class Settings:
             else self.t("Descargar", "Download")
         )
         self.install.setEnabled(bool(k))
-        self.preview.setEnabled(self.local)
+        self.preview.setEnabled(self.local or self.auto_voice.isChecked())
 
     def manage(self):
         k = self.voice.currentData()
@@ -156,27 +261,65 @@ class Settings:
 
     def sample(self):
         opt = self.options()
-        if self.player:
-            self.player.stop()
-            self.player.setSource(QUrl())
+        self.stop_preview()
+        row = self.current()
+        key = row["id"] if row else None
+
+        def render():
+            if key is not None:
+                book = self.store.prepare(key)
+                if book:
+                    for chapter in book["chapters"]:
+                        text = chapter["text"].strip()
+                        if text:
+                            opt["sample_text"] = text[:320]
+                            opt["sample_lang"] = book.get("lang", "")
+                            break
+            return self.core.preview(self.store.root, opt)
+
         self.work(
-            lambda: self.core.preview(self.store.root, opt),
+            render,
             self.play,
             self.t("Preparando muestra…", "Preparing sample…"),
         )
 
-    def play(self, path):
+    def stop_preview(self):
+        if self.player is None:
+            return
+        player, self.player = self.player, None
+        player.stop()
+        player.setSource(QUrl())
+        player.deleteLater()
+
+    def play(self, audio):
+        from PySide6.QtCore import QBuffer, QIODevice, Qt
+
         try:
             from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
 
-            if not self.player:
-                self.player = QMediaPlayer(self)
-                self.audio = QAudioOutput(self)
-                self.player.setAudioOutput(self.audio)
-                self.player.errorOccurred.connect(lambda e, msg: self.message(msg))
-            self.player.setSource(QUrl.fromLocalFile(str(path)))
-            self.player.play()
+            self.stop_preview()
+            player = self.player = QMediaPlayer(self)
+            player.setAudioOutput(QAudioOutput(player))
+            # The player owns its stream until the backend has detached.
+            stream = QBuffer(player)
+            stream.setData(audio)
+            stream.open(QIODevice.ReadOnly)
+
+            def finished(status):
+                if self.player is player and status in (
+                    QMediaPlayer.EndOfMedia,
+                    QMediaPlayer.InvalidMedia,
+                ):
+                    error = player.errorString()
+                    self.stop_preview()
+                    if error:
+                        self.message(error)
+
+            player.mediaStatusChanged.connect(finished, Qt.QueuedConnection)
+            player.setSourceDevice(stream, QUrl("preview.wav"))
+            player.play()
         except Exception as e:
+            self.stop_preview()
             self.message(str(e))
 
     def advanced(self):
@@ -193,12 +336,11 @@ class Settings:
         for key, label in [
             ("paragraph", t("Párrafos", "Paragraphs")),
             ("chapter", t("Capítulos", "Chapters")),
-            ("threads", t("Hilos", "Threads")),
         ]:
             b = QSpinBox()
-            b.setRange(1, 32) if key == "threads" else b.setRange(0, 10000)
+            b.setRange(0, 10000)
             b.setValue(opts[key])
-            form.addRow(label + ("" if key == "threads" else " (ms)"), b)
+            form.addRow(label + " (ms)", b)
             boxes[key] = b
         v.addWidget(
             QLabel(
@@ -253,16 +395,3 @@ class Settings:
         self.dark = not self.dark
         self.style_ui()
         self.save()
-
-    def style_ui(self):
-        self.theme.setText(
-            self.t("Claro", "Light") if self.dark else self.t("Oscuro", "Dark")
-        )
-        bg, card, ink, border, hover, accent = (
-            ("#101920", "#192630", "#edf7fa", "#364957", "#254753", "#68e5cf")
-            if self.dark
-            else ("#f1f5f6", "#ffffff", "#142f39", "#d5e1e4", "#d7f3ef", "#007868")
-        )
-        self.setStyleSheet(
-            f"""QMainWindow,QDialog,QMessageBox{{background:{bg}}} QWidget{{color:{ink};font-size:14px;selection-background-color:#087468;selection-color:white}} #side,QTableWidget,#empty,QListWidget,QPlainTextEdit,QComboBox,QLineEdit,QSpinBox,QDoubleSpinBox,QPushButton,QComboBox QAbstractItemView{{background:{card};border:1px solid {border};border-radius:8px;padding:7px}} #brand{{font-size:28px;font-weight:bold;color:{accent}}} #heading{{font-size:19px;font-weight:bold}} #empty{{color:{accent};border:2px dashed {border};font-size:16px;padding:24px}} QPushButton{{padding:8px 12px;font-weight:600}} QPushButton:hover,QPushButton:focus{{background:{hover};border-color:{accent}}} QPushButton:disabled{{color:#83939a;background:{bg}}} #primary:enabled{{background:#00776b;color:white;padding:12px 25px}} #primary:hover{{background:#006055}} QHeaderView::section{{background:{bg};color:{ink};padding:8px;border:none;font-weight:bold}} QTableWidget::item{{padding:5px;border-bottom:1px solid {border}}} QTableWidget::item:selected{{background:{hover};color:{ink}}}"""
-        )
