@@ -11,6 +11,8 @@ EXTENSIONS = (
     ".xhtml",
     ".rtf",
     ".docx",
+    ".pptx",
+    ".fb2",
     ".odt",
     ".epub",
     ".pdf",
@@ -32,7 +34,7 @@ def extract(path):
         "warnings": [],
         "chapters": [],
     }
-    if ext in (".docx", ".odt", ".epub"):
+    if ext in (".docx", ".odt", ".epub", ".pptx"):
         from .packages import package
 
         package(result, path, ext)

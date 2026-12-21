@@ -16,6 +16,17 @@ def clean(text):
 
 
 def section(result, text, fallback=None, headings=()):
+    structured(
+        result,
+        (
+            (line, bool(headings) and clean(line) in headings)
+            for line in text.splitlines()
+        ),
+        fallback,
+    )
+
+
+def structured(result, paragraphs, fallback=None):
     title = fallback or result["title"]
     lines = []
 
@@ -24,11 +35,11 @@ def section(result, text, fallback=None, headings=()):
             result["chapters"].append({"title": title, "text": "\n\n".join(lines)})
             lines.clear()
 
-    for line in text.splitlines():
+    for line, heading in paragraphs:
         line = clean(line)
         if not line:
             continue
-        if line in headings or (len(line) <= 150 and HEADING.fullmatch(line)):
+        if heading or (len(line) <= 150 and HEADING.fullmatch(line)):
             flush()
             title = line
         lines.append(line)
