@@ -1,8 +1,8 @@
-# FoliVoz · guía de la alfa
+# InkMile · guía de la alfa
 
 ## Instalar y empezar
 
-En Linux x86-64, si tienes la AppImage local de prueba, abre Propiedades → Permisos → Permitir ejecutar y haz doble clic. Si FUSE falla, ejecuta `./FoliVoz-0.2.0-alpha.1-x86_64.AppImage --appimage-extract-and-run` desde su carpeta. Esta compilación necesita ffmpeg y ffprobe del sistema; todavía no es un instalador universal. Para usar el código fuente consulta el [README](../README.md). Windows: receta experimental, sin instalador validado. No hay mínimos certificados. Referencia: i5 de 6 núcleos, 16 GB, sin GPU dedicada. Reserva varios GB para libros largos.
+En Linux x86-64, si tienes la AppImage local de prueba, abre Propiedades → Permisos → Permitir ejecutar y haz doble clic. Si FUSE falla, ejecuta `./InkMile-0.2.0-alpha.1-x86_64.AppImage --appimage-extract-and-run` desde su carpeta. Esta compilación necesita ffmpeg y ffprobe del sistema; todavía no es un instalador universal. Para usar el código fuente consulta el [README](../README.md). Windows: receta experimental, sin instalador validado. No hay mínimos certificados. Referencia: i5 de 6 núcleos, 16 GB, sin GPU dedicada. Reserva varios GB para libros largos.
 
 1. Lee las [condiciones de las voces](../voices/LICENSES.md). Selecciona Ald (español mexicano) o LJSpeech (inglés estadounidense). Descargar contacta con Hugging Face y sus servidores de archivos, sin enviar texto. Escuchar utiliza el comienzo del documento seleccionado; sin documento, sintetiza una frase de ejemplo. El audio de la muestra se reproduce desde memoria. Las versiones anteriores pudieron dejar `preview.wav` en la carpeta de datos; la actualización no borra archivos previos. No compartas esa carpeta. Ya no necesitas Internet para esa voz.
 2. Arrastra documentos locales, usa Añadir o copia texto y pulsa Pegar. Cada fila será un libro. Usa las flechas para cambiar el orden. Para un lote mixto instala ambas voces y activa Elegir voz según el idioma. Se usan metadatos o una heurística ES/EN. Si el texto es ambiguo, se usa la voz seleccionada si está instalada o la primera instalada. Revisa el idioma antes de convertir. Si falta la voz detectada se indica el error sin descargarla automáticamente.
@@ -17,7 +17,7 @@ En Linux x86-64, si tienes la AppImage local de prueba, abre Propiedades → Per
 
 - Error de voz: comprueba espacio y conexión solo para descargar; reinstala el modelo si no pasa SHA-256. Sin sonido: revisa salida del sistema y Qt Multimedia.
 - Sin texto: verifica que no esté cifrado, instala Tesseract y sus idiomas para escaneos, o pega texto. Este programa no elimina DRM. Para varias columnas, revisa el orden manualmente.
-- Fallo al finalizar: comprueba FFmpeg, ffprobe, permisos, espacio, soporte de enlaces duros y portada. Reintenta sin cambiar la narración. Si falla el arranque, abre desde terminal. Para restablecer preferencias cierra y renombra `preferences.json` en `~/.folivoz`. No compartas la base de datos.
+- Fallo al finalizar: comprueba FFmpeg, ffprobe, permisos, espacio, soporte de enlaces duros y portada. Reintenta sin cambiar la narración. Si falla el arranque, abre desde terminal. Para restablecer preferencias cierra y renombra `preferences.json` en `~/.inkmile`. Si ya existe `~/.folivoz`, se sigue usando sin mover los datos. `INKMILE_HOME` tiene prioridad sobre `FOLIVOZ_HOME` y ambas rutas predeterminadas. No compartas la base de datos.
 
 ## Galaxy A56 · prueba manual pendiente
 

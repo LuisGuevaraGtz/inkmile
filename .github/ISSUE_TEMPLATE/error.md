@@ -4,7 +4,7 @@ about: Describe un fallo reproducible sin adjuntar datos privados.
 title: '[Error] '
 ---
 
-**Versión de FoliVoz, sistema y tipo de instalación:**
+**Versión de InkMile, sistema y tipo de instalación:**
 
 **Formato, idioma y voz:**
 

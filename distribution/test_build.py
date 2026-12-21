@@ -12,7 +12,7 @@ def test_onedir(tmp_path, monkeypatch):
 
     def fake(command, **options):
         calls.append(command)
-        (tmp_path / "dist/FoliVoz").mkdir(parents=True)
+        (tmp_path / "dist/InkMile").mkdir(parents=True)
 
     monkeypatch.setattr(build.subprocess, "run", fake)
     binary = tmp_path / "ffmpeg"
@@ -27,7 +27,7 @@ def test_onedir(tmp_path, monkeypatch):
         "pypdfium2_raw",
         "PySide6.QtMultimedia",
     } <= set(command)
-    assert (tmp_path / "dist/FoliVoz/ffmpeg").read_bytes() == b"demo"
+    assert (tmp_path / "dist/InkMile/ffmpeg").read_bytes() == b"demo"
 
 
 def test_local_path_requires_both(tmp_path, monkeypatch):

@@ -1,6 +1,6 @@
 # Optional Piper voices
 
-No weights or configs ship with FoliVoz. Only an explicit download fetches a selected pair from `rhasspy/piper-voices` on Hugging Face. Keep downloaded files out of releases and source control. `__init__.py` pins the revision and both SHA-256 digests per voice (ONNX LFS object ID and hash of raw JSON). Integrity checks are not license checks.
+No weights or configs ship with InkMile. Only an explicit download fetches a selected pair from `rhasspy/piper-voices` on Hugging Face. Keep downloaded files out of releases and source control. `__init__.py` pins the revision and both SHA-256 digests per voice (ONNX LFS object ID and hash of raw JSON). Integrity checks are not license checks.
 
 **Read the individual cards before downloading.** The license entries below appear under **Dataset**. None of these four cards separately establishes a license for weights, configuration or synthesized output. Do not assume the dataset terms, repository label or Piper software license grants those rights. Confirm terms with the rightsholder before publication, commercial use or redistribution. Check rights to the narrated text and any applicable voice/personality rights separately.
 

@@ -1,22 +1,22 @@
 [Setup]
-AppId=FoliVoz
-AppName=FoliVoz
+AppId=InkMile
+AppName=InkMile
 AppVersion={#Version}
-DefaultDirName={localappdata}\Programs\FoliVoz
+DefaultDirName={localappdata}\Programs\InkMile
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 OutputDir=..\dist\installer
-OutputBaseFilename=FoliVoz-{#Version}-Setup
+OutputBaseFilename=InkMile-{#Version}-Setup
 Compression=lzma2
 SolidCompression=yes
-UninstallDisplayIcon={app}\FoliVoz.exe
+UninstallDisplayIcon={app}\InkMile.exe
 
 [Languages]
 Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
 Name: "en"; MessagesFile: "compiler:Default.isl"
 
 [Files]
-Source: "..\dist\FoliVoz\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\dist\InkMile\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\FoliVoz"; Filename: "{app}\FoliVoz.exe"
+Name: "{autoprograms}\InkMile"; Filename: "{app}\InkMile.exe"

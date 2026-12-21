@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=FoliVoz
-Exec=FoliVoz
-Icon=folivoz
+Name=InkMile
+Exec=InkMile
+Icon=inkmile
 Categories=AudioVideo;Audio;
 Terminal=false

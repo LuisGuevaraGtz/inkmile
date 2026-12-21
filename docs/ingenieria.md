@@ -2,7 +2,7 @@
 
 Estado actual: [versión 0.2.0-alpha.1](validacion-02.md). Las limitaciones y mediciones siguientes corresponden a la versión anterior.
 
-Nombre propuesto: FoliVoz. La consulta de repositorios de GitHub `folivoz in:name` no devolvió resultados al elegirlo; no es una validación de marcas. [Investigación y decisiones](../research/decisiones.md) · [Licencias](../research/avisos.md) · [Voces](../voices/LICENSES.md).
+Nombre propuesto: InkMile. La consulta de repositorios de GitHub `inkmile in:name` no devolvió resultados al elegirlo; no es una validación de marcas. [Investigación y decisiones](../research/decisiones.md) · [Licencias](../research/avisos.md) · [Voces](../voices/LICENSES.md).
 
 ## Arquitectura y recuperación
 
@@ -32,12 +32,12 @@ export QT_QPA_PLATFORM=offscreen
 python -m pytest -q
 python -m ruff check .
 # Tras descargar Ald y LJSpeech en la aplicación, usa la carpeta que contiene voices/:
-export FOLIVOZ_TEST_MODELS="$HOME/.folivoz"
+export INKMILE_TEST_MODELS="$HOME/.inkmile"
 python -m pytest -q
-python benchmark.py "$FOLIVOZ_TEST_MODELS" ./samples --threads 2 --kbps 64
+python benchmark.py "$INKMILE_TEST_MODELS" ./samples --threads 2 --kbps 64
 ```
 
-En desarrollo local se usó `.cache/demo` en vez de datos personales. La prueba de interfaz convierte dos libros mediante el botón real con conexiones de sockets de Python bloqueadas. La de interrupción termina un proceso después de escribir el primer fragmento, vuelve a abrir la cola y exige que la fecha de modificación del PCM no cambie. No equivale a desconectar físicamente el equipo. Pruebas sin modelos: 49 aprobadas y dos omitidas; con modelos: 51 aprobadas. Ruff sin incidencias. Ver `tests/test_live.py` y `tests/test_safety.py`. Las capturas se generaron con `FOLIVOZ_SCREENSHOTS=1` en Qt offscreen, con documentos sintéticos y ocultando rutas privadas.
+En desarrollo local se usó `.cache/demo` en vez de datos personales. La prueba de interfaz convierte dos libros mediante el botón real con conexiones de sockets de Python bloqueadas. La de interrupción termina un proceso después de escribir el primer fragmento, vuelve a abrir la cola y exige que la fecha de modificación del PCM no cambie. No equivale a desconectar físicamente el equipo. Pruebas sin modelos: 49 aprobadas y dos omitidas; con modelos: 51 aprobadas. Ruff sin incidencias. Ver `tests/test_live.py` y `tests/test_safety.py`. Las capturas se generaron con `INKMILE_SCREENSHOTS=1` en Qt offscreen, con documentos sintéticos y ocultando rutas privadas.
 
 ## Rendimiento observado
 
@@ -53,7 +53,7 @@ RTF = tiempo total / duración. Escalado aritmético de estas muestras: 8.32 y 8
 ## Estado y próximos pasos
 
 - Verificado en Linux desde fuentes: flujo local, pausa, recuperación, reintento de fragmentos dañados, procesamiento por lotes y salida M4B. Para Android ver [guía](guia.md). No se ha evaluado el audio por escucha humana ni la reproducción en altavoces.
-- Implementado sin validación completa: descarga y reproducción de muestra desde la interfaz, voces Claude y Joe, receta Windows, CI y comportamiento en equipos limpios. El instalador Windows no se compiló. La AppImage local generó un M4B de dos capítulos con `--appimage-extract-and-run --smoke`, Qt offscreen y `FOLIVOZ_TEST_MODELS` en Omarchy. El primer intento falló por mezclar libav de Qt con FFmpeg del sistema; se corrigió restaurando la ruta del cargador para procesos externos. Usa FFmpeg externo, no es un paquete público autosuficiente. Sin validar ejecución por montaje FUSE.
+- Implementado sin validación completa: descarga y reproducción de muestra desde la interfaz, voces Claude y Joe, receta Windows, CI y comportamiento en equipos limpios. El instalador Windows no se compiló. La AppImage local generó un M4B de dos capítulos con `--appimage-extract-and-run --smoke`, Qt offscreen y `INKMILE_TEST_MODELS` en Omarchy. El primer intento falló por mezclar libav de Qt con FFmpeg del sistema; se corrigió restaurando la ruta del cargador para procesos externos. Usa FFmpeg externo, no es un paquete público autosuficiente. Sin validar ejecución por montaje FUSE.
 - Prioridad antes de una beta: auditoría de binarios y permisos de voces, prueba de instalación/desinstalación en Windows 11 y distribuciones limpias, OCR español, pruebas de libros largos, escucha y compatibilidad Android. Mejorar mensajes bilingües, configuración de CPU, restablecimiento, avisos de invalidación, selección de voz por idioma y costes de refrescar libros grandes.
 - Pendiente: reconocimiento de idioma por texto, filtros configurables de referencias/tablas/código, normalización lingüística más allá de Piper, estimación de tamaño, formularios por libro, fusión de documentos, formatos adicionales, navegación PDF avanzada. No se incluyen clonación, DRM, servidor ni reproductor por alcance y privacidad.
 
@@ -61,4 +61,4 @@ RTF = tiempo total / duración. Escalado aritmético de estas muestras: 8.32 y 8
 
 1. Revisar nombre, licencia, historial, plantillas, `SECURITY.md` y [compilación](../distribution/README.md). Revisar el origen y obligaciones de cada binario y cada modelo. No incluir `.cache`, la base, libros, modelos ni muestras generadas sin aclarar las condiciones de salida.
 2. Solo tras aprobación crear un repositorio vacío en la cuenta elegida. Añadir el remoto con `git remote add origin URL_APROBADA` y subir `git push -u origin main`. Revisar que CI pase y habilitar informes privados. Los runners de compilación son manuales y requieren un entorno confiable preconfigurado, no ejecutar contenido de forks en equipos personales.
-3. Para cada versión actualizar `VERSION` en `distribution/build.py`, README y CHANGELOG según SemVer; repetir pruebas, compilación y validación en equipos limpios. Etiquetar el commit aprobado con `git tag -a vX.Y.Z -m 'FoliVoz X.Y.Z'` y subir únicamente esa etiqueta. Preparar un borrador en Releases con la plantilla, los artefactos verificados, hashes, licencias y fuentes correspondientes. Publicar solo tras revisión manual. No se configuró publicación automática.
+3. Para cada versión actualizar `VERSION` en `distribution/build.py`, README y CHANGELOG según SemVer; repetir pruebas, compilación y validación en equipos limpios. Etiquetar el commit aprobado con `git tag -a vX.Y.Z -m 'InkMile X.Y.Z'` y subir únicamente esa etiqueta. Preparar un borrador en Releases con la plantilla, los artefactos verificados, hashes, licencias y fuentes correspondientes. Publicar solo tras revisión manual. No se configuró publicación automática.

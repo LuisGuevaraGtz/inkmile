@@ -53,7 +53,7 @@ def freeze(tools):
         "--noconfirm",
         "--noupx",
         "--name",
-        "FoliVoz",
+        "InkMile",
         "--specpath",
         "build",
         "--runtime-hook",
@@ -68,7 +68,7 @@ def freeze(tools):
     for package in ("piper_tts", "onnxruntime", "pypdfium2", "pypdfium2_raw"):
         command.extend(["--collect-all", package])
     subprocess.run([*command, "main.py"], cwd=ROOT, check=True)
-    folder = ROOT / "dist/FoliVoz"
+    folder = ROOT / "dist/InkMile"
     for tool in tools:
         shutil.copy2(tool, folder / tool.name)
     return folder
@@ -97,14 +97,14 @@ def main():
     output = folder.parent / args.target
     output.mkdir(exist_ok=True)
     if args.target == "installer":
-        artifact = output / f"FoliVoz-{VERSION}-Setup.exe"
+        artifact = output / f"InkMile-{VERSION}-Setup.exe"
         subprocess.run(
             ["ISCC.exe", f"/DVersion={VERSION}", "distribution/windows.iss"],
             check=True,
             cwd=ROOT,
         )
     else:
-        artifact = output / f"FoliVoz-{VERSION}-x86_64.AppImage"
+        artifact = output / f"InkMile-{VERSION}-x86_64.AppImage"
         subprocess.run(
             ["bash", "distribution/appimage.sh", folder, artifact], check=True, cwd=ROOT
         )

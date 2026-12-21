@@ -14,7 +14,7 @@ jobs:
             target: installer
           - os: Linux
             target: appimage
-    runs-on: [self-hosted, folivoz-build, X64, '${{ matrix.os }}']
+    runs-on: [self-hosted, inkmile-build, X64, '${{ matrix.os }}']
     env:
       QT_QPA_PLATFORM: offscreen
     steps:
@@ -28,7 +28,7 @@ jobs:
       - run: python distribution/build.py ${{ matrix.target }}
       - uses: actions/upload-artifact@v4
         with:
-          name: FoliVoz-${{ matrix.os }}
+          name: InkMile-${{ matrix.os }}
           path: dist/${{ matrix.target }}/
           if-no-files-found: error
           retention-days: 7

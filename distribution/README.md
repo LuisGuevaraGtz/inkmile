@@ -1,6 +1,6 @@
-# Compilar FoliVoz 0.2.0-alpha.1
+# Compilar InkMile 0.2.0-alpha.1
 
-Ejecuta los comandos desde la raíz del repositorio en el sistema de destino, con Python 3.11 de 64 bits. No hay compilación cruzada. Usa una copia de trabajo limpia: PyInstaller reemplaza `dist/FoliVoz` y utiliza `build/` para los archivos intermedios.
+Ejecuta los comandos desde la raíz del repositorio en el sistema de destino, con Python 3.11 de 64 bits. No hay compilación cruzada. Usa una copia de trabajo limpia: PyInstaller reemplaza `dist/InkMile` y utiliza `build/` para los archivos intermedios.
 
 ## Preparación
 
@@ -31,9 +31,9 @@ Cada destino vuelve a generar la carpeta completa desde `main.py`, con Piper, ON
 
 | Sistema | Comando | Resultado |
 | --- | --- | --- |
-| Ambos | `python distribution/build.py onedir` | `dist/FoliVoz/` |
-| Windows x64 | `python distribution/build.py installer` | `dist/installer/FoliVoz-0.2.0-alpha.1-Setup.exe` |
-| Linux x86_64 | `python distribution/build.py appimage` | `dist/appimage/FoliVoz-0.2.0-alpha.1-x86_64.AppImage` |
+| Ambos | `python distribution/build.py onedir` | `dist/InkMile/` |
+| Windows x64 | `python distribution/build.py installer` | `dist/installer/InkMile-0.2.0-alpha.1-Setup.exe` |
+| Linux x86_64 | `python distribution/build.py appimage` | `dist/appimage/InkMile-0.2.0-alpha.1-x86_64.AppImage` |
 
 **Windows:** prepara Inno Setup 6.3 o posterior con español y `ISCC.exe` en PATH. El instalador es por usuario, sin elevación. Usa una carpeta exclusiva de la aplicación: al actualizar, el instalador retira copias antiguas de `ffmpeg.exe` y `ffprobe.exe`.
 
@@ -47,4 +47,4 @@ Prueba el paquete fuera del repositorio y sin Python instalado. Con una voz loca
 
 ## Automatización
 
-`tests.yml` ejecuta `python -m pytest` en Ubuntu con FFmpeg del repositorio firmado de la distribución. `build.yml` solo se inicia manualmente desde la rama predeterminada. Requiere dos ejecutores propios x64 aislados y de confianza con la etiqueta `folivoz-build`, uno Windows y otro Linux, con Python 3.11, dependencias de `dev.txt` ya instaladas, FFmpeg y ffprobe en PATH y los requisitos nativos anteriores. No los habilites para código de terceros. Se comprueban las dependencias sin consultar índices. Los paquetes usan el modo PATH y se conservan como artefactos de Actions durante siete días; no se crean etiquetas ni publicaciones. Usa `.github/RELEASE_TEMPLATE.md` como plantilla manual para las notas.
+`tests.yml` ejecuta `python -m pytest` en Ubuntu con FFmpeg del repositorio firmado de la distribución. `build.yml` solo se inicia manualmente desde la rama predeterminada. Requiere dos ejecutores propios x64 aislados y de confianza con la etiqueta `inkmile-build`, uno Windows y otro Linux, con Python 3.11, dependencias de `dev.txt` ya instaladas, FFmpeg y ffprobe en PATH y los requisitos nativos anteriores. No los habilites para código de terceros. Se comprueban las dependencias sin consultar índices. Los paquetes usan el modo PATH y se conservan como artefactos de Actions durante siete días; no se crean etiquetas ni publicaciones. Usa `.github/RELEASE_TEMPLATE.md` como plantilla manual para las notas.

@@ -1,6 +1,6 @@
-# FoliVoz · empaquetado y licencias
+# InkMile · empaquetado y licencias
 
-**Criterio de distribución:** tratar FoliVoz integrado con Piper como obra combinada bajo GPLv3. Este inventario preliminar no sustituye los textos de licencia, los avisos ni el código fuente de una versión distribuida.[8][15]
+**Criterio de distribución:** tratar InkMile integrado con Piper como obra combinada bajo GPLv3. Este inventario preliminar no sustituye los textos de licencia, los avisos ni el código fuente de una versión distribuida.[8][15]
 
 ## Qué entregar junto a cada versión
 

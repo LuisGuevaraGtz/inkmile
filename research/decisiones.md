@@ -1,4 +1,4 @@
-# FoliVoz · decisiones técnicas
+# InkMile · decisiones técnicas
 
 **Objetivo:** convertir documentos ES/EN en un M4B con capítulos en Windows y Linux. Una vez instalados los recursos, la conversión no debe necesitar red, cuenta ni subida del libro. Las propuestas de interfaz y ampliación no son una lista de funciones implementadas.
 

@@ -1,4 +1,4 @@
-# FoliVoz · 0.2.0-alpha.1 | Validación local
+# InkMile · 0.2.0-alpha.1 | Validación local
 
 ## Resultados reproducibles
 
@@ -6,12 +6,12 @@ Omarchy x86-64, i5-8400T, CPU, Python 3.11 y Qt 6.12.1. Pruebas solo con datos s
 
 ```sh
 export QT_QPA_PLATFORM=offscreen
-export FOLIVOZ_TEST_MODELS="$HOME/.folivoz" # raíz que contiene voices/ con Ald y LJ Speech
+export INKMILE_TEST_MODELS="$HOME/.inkmile" # raíz que contiene voices/ con Ald y LJ Speech
 python -m pytest -q
 python -m ruff check .
 python -m ruff format --check .
 python bench_queue.py
-python endurance.py "$FOLIVOZ_TEST_MODELS" --chapters 24
+python endurance.py "$INKMILE_TEST_MODELS" --chapters 24
 ```
 
 - Base anterior: 51 pruebas. Tras corregir el almacenamiento de muestras y la selección automática, 115 aprobadas (sin omisiones con modelos locales). El lote bilingüe incluyó un EPUB dañado entre cuatro entradas válidas: solo falló ese archivo y se decodificaron los cuatro M4B, con idioma comprobado. También se probaron la prevención de redirecciones HTTP, los cuadros de texto anidados DOCX, la conservación del estado pausado al editar, la voz de reserva para idioma ambiguo, procesos interrumpidos, comprobación de PCM, GUI con Piper, exclusiones reversibles, entradas dañadas y validación FFmpeg. Rutas de pruebas aisladas; sin simular la síntesis en los dos tests de `tests/test_live.py`.
