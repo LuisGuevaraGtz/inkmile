@@ -1,0 +1,3 @@
+# Third-party notices · source alpha
+
+FoliVoz source: GPL-3.0-only, see LICENSE. No voice weights or third-party executables are included in the Git source tree. [Dependency inventory and obligations](research/avisos.md) · [Individual voice cards](voices/LICENSES.md). The SVG and synthetic book texts and cover were created for this project; fonts come from the system. Verify accompanying notices and corresponding source for the exact bundled components before any public binary release, including Piper/eSpeak NG, Qt plugins, ONNX Runtime, PDFium and the AppImage runtime. This is not a complete binary redistribution kit.

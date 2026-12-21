@@ -1,0 +1,30 @@
+{
+  "es_MX-ald-medium": {
+    "extract_s": 0.083,
+    "load_s": 0.7808,
+    "encode_s": 0.5723,
+    "total_s": 2.3233,
+    "cpu_parent_pct": 162.7,
+    "peak_tree_MiB": 326.5391,
+    "synthesis_and_io_s": 0.8873,
+    "temp_pcm_bytes": 738636,
+    "bytes": 146309,
+    "audio_s": 16.7491,
+    "rtf": 0.1387,
+    "min_per_hour": 8.3227
+  },
+  "en_US-ljspeech-medium": {
+    "extract_s": 0.0034,
+    "load_s": 0.6837,
+    "encode_s": 0.4477,
+    "total_s": 1.882,
+    "cpu_parent_pct": 137.1,
+    "peak_tree_MiB": 329.4023,
+    "synthesis_and_io_s": 0.7473,
+    "temp_pcm_bytes": 620876,
+    "bytes": 124533,
+    "audio_s": 14.0788,
+    "rtf": 0.1337,
+    "min_per_hour": 8.0205
+  }
+}

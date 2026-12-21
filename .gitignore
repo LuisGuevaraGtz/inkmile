@@ -9,3 +9,8 @@ dist/
 *.onnx*
 *.sqlite*
 *.spec
+samples/*.m4b
+.env
+.env.*
+*.pem
+*.key
