@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=FoliVoz
+Exec=FoliVoz
+Icon=folivoz
+Categories=AudioVideo;Audio;
+Terminal=false
