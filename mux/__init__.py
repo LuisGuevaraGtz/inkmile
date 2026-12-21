@@ -51,6 +51,19 @@ def _cover(data, path):
     return clean.save(str(path), "JPEG", 90)
 
 
+def _tag(text, limit):
+    if not isinstance(text, str) or "\0" in text:
+        raise ValueError("Invalid metadata")
+    # Cut only at UTF-8 boundaries, before escaping for ffmetadata.
+    return (
+        text[:limit]
+        .replace("\r\n", "\n")
+        .replace("\r", "\n")
+        .encode()[:limit]
+        .decode(errors="ignore")
+    )
+
+
 def _metadata(path, markers, rate):
     with path.open("w", encoding="utf8", newline="\n") as f:
         f.write(";FFMETADATA1\n")
@@ -70,9 +83,13 @@ def _stream(command, parts, log):
         try:
             assert proc.stdin is not None
             with proc.stdin as pipe:
-                for part in parts:
+                for part, expected in parts:
                     with part.open("rb") as src:
                         shutil.copyfileobj(src, pipe, 128 * 1024)
+                        if src.tell() != expected:
+                            raise RuntimeError(
+                                f"PCM size changed during encoding: {part}"
+                            )
         except BrokenPipeError:
             if not proc.wait():
                 raise
@@ -84,13 +101,36 @@ def _stream(command, parts, log):
             raise RuntimeError("ffmpeg: " + err.read().decode(errors="replace"))
 
 
-def _verify(dest, markers, samples, rate, attached):
+def _check_boxes(dest):
+    # ffprobe can still report valid durations for a truncated final moov.
+    # Skip payloads, including extended-size mdat boxes for books over 4 GiB.
+    required = {b"ftyp", b"moov", b"mdat"}
+    length = dest.stat().st_size
+    with dest.open("rb") as src:
+        while (start := src.tell()) < length:
+            size = int.from_bytes(src.read(4), "big")
+            kind = src.read(4)
+            header = 8
+            if size == 1:
+                size = int.from_bytes(src.read(8), "big")
+                header = 16
+            if size < header or start + size > length:
+                raise RuntimeError("Invalid or truncated MP4 box")
+            required.discard(kind)
+            src.seek(start + size)
+    if required:
+        raise RuntimeError("Incomplete MP4 container")
+
+
+def _verify(dest, markers, samples, rate, attached, title, author, language):
+    _check_boxes(dest)
     result = subprocess.run(
         [
             "ffprobe",
             "-v",
             "error",
             "-show_streams",
+            "-show_format",
             "-show_chapters",
             "-of",
             "json",
@@ -100,20 +140,39 @@ def _verify(dest, markers, samples, rate, attached):
         capture_output=True,
         timeout=60,
     )
-    if result.returncode:
+    if result.returncode or result.stderr:
         raise RuntimeError("ffprobe: " + result.stderr[-4096:].decode(errors="replace"))
     try:
         info = json.loads(result.stdout)
+        container = info["format"]
+        tags = container["tags"]
+        if (
+            "mp4" not in container["format_name"].split(",")
+            or int(container["size"]) != dest.stat().st_size
+            or tags.get("title", "") != title
+            or tags.get("album", "") != title
+            or tags.get("artist", "") != author
+        ):
+            raise ValueError("unexpected container or metadata")
         (audio,) = [s for s in info["streams"] if s["codec_type"] == "audio"]
         video = [s for s in info["streams"] if s["codec_type"] == "video"]
         if (
             audio["codec_name"] != "aac"
             or audio["channels"] != 1
-            or not 0 < float(audio["duration"])
-            or not abs(float(audio["duration"]) - samples / rate) <= 1024 / rate + 0.002
+            or int(audio["sample_rate"]) != rate
+            or audio["tags"].get("language", "und") != language
         ):
-            raise ValueError("unexpected audio or duration")
-        if len(video) is not int(attached) or any(
+            raise ValueError("unexpected audio")
+        # MP4 rounds edit lists to milliseconds. AAC frame padding can add
+        # time, but should never mask a missing frame at the end of a book.
+        for track in (audio, container):
+            duration = float(track["duration"])
+            if not (
+                duration > 0
+                and -0.002 <= duration - samples / rate <= 1024 / rate + 0.002
+            ):
+                raise ValueError("unexpected duration")
+        if len(video) != int(attached) or any(
             not s["disposition"]["attached_pic"] for s in video
         ):
             raise ValueError("unexpected cover")
@@ -152,6 +211,7 @@ def encode(
     ):
         raise ValueError("Invalid PCM rate or AAC bitrate")
     samples = 0
+    inputs = []
     for part in parts:
         if not part.is_file():
             raise ValueError(f"Not a PCM file: {part}")
@@ -159,16 +219,17 @@ def encode(
         if size % 2:
             raise ValueError("Incomplete PCM sample")
         samples += size // 2
+        inputs.append((part, size))
     if not samples:
         raise ValueError("Empty PCM")
+    # Keep repeated global tags within OS command-line limits. The MP4 Nero
+    # chapter atom uses a single byte for title length even for UTF-8.
+    title = _tag(title, 4096)
+    author = _tag(author, 4096)
+    markers = [(_tag(name, 255), a, b) for name, a, b in markers]
     previous = 0
     for name, a, b in markers:
-        if (
-            type(a) is not int
-            or type(b) is not int
-            or not previous <= a < b <= samples
-            or "\0" in name
-        ):
+        if type(a) is not int or type(b) is not int or not previous <= a < b <= samples:
             raise ValueError("Invalid chapter")
         previous = b
     language = {"es": "spa", "en": "eng"}.get(lang, "und")
@@ -244,8 +305,8 @@ def encode(
             "mp4",
             str(dest),
         ]
-        _stream(command, parts, work / "errors")
-        _verify(dest, markers, samples, rate, attached)
+        _stream(command, inputs, work / "errors")
+        _verify(dest, markers, samples, rate, attached, title, author, language)
         # Publish without replacing a concurrent writer.
         publish(dest, output)
 

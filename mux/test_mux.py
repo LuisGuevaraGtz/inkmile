@@ -161,6 +161,125 @@ def test_short_normalized_speech_is_not_muted(book):
     assert any(pcm)
 
 
+def test_many_chapters_long_metadata(book):
+    title = "El #1;=\\\n[CHAPTER] 🎧" * 10000
+    author = "A;#=\\\n[CHAPTER]\nartist=otro"
+    markers = [(f"Capítulo {i}", i * 300, (i + 1) * 300) for i in range(306)]
+    markers.append((title, 91800, 92051))
+    book.update(title=title, author=author, markers=markers)
+    mux.encode(*book.values())
+    data = probe(book["output"])
+    tags = data["format"]["tags"]
+    assert tags["artist"] == author
+    assert tags["album"] == tags["title"]
+    assert [c["tags"]["title"] for c in data["chapters"][:-1]] == [
+        m[0] for m in markers[:-1]
+    ]
+    for text in (tags["title"], data["chapters"][-1]["tags"]["title"]):
+        assert len(text) > 100 and title.startswith(text) and "�" not in text
+
+
+@pytest.mark.parametrize(
+    "rate,kbps,normalize,seconds",
+    [
+        (16000, 32, False, 1),
+        (22050, 64, True, 3),
+        (24000, 96, True, 15),
+        (44100, 128, False, 4),
+    ],
+)
+def test_mono_duration(book, rate, kbps, normalize, seconds):
+    n = rate * seconds + 37
+    p = book["parts"][0]
+    p.write_bytes((p.read_bytes() * (1 + n // 70001))[: 2 * n])
+    book.update(
+        parts=[p], rate=rate, markers=[("One", 0, n)], kbps=kbps, normalize=normalize
+    )
+    mux.encode(**book)
+    data = probe(book["output"])
+    (audio,) = [s for s in data["streams"] if s["codec_type"] == "audio"]
+    assert (audio["channels"], int(audio["sample_rate"])) == (1, rate)
+    for item in (audio, data["format"]):
+        assert abs(float(item["duration"]) - n / rate) < 0.002
+    pcm = subprocess.check_output(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-xerror",
+            "-i",
+            book["output"],
+            "-map",
+            "0:a",
+            "-f",
+            "s16le",
+            "-",
+        ]
+    )
+    assert n - 64 <= len(pcm) // 2 < n + 1025
+    assert any(pcm[-4096:])
+
+
+def test_pcm_shrinks_during_encode(book, monkeypatch):
+    def shrink(data, path):
+        part = book["parts"][-1]
+        part.write_bytes(part.read_bytes()[:-2])
+        return False
+
+    monkeypatch.setattr(mux, "_cover", shrink)
+    with pytest.raises(RuntimeError, match="PCM"):
+        mux.encode(**book)
+    assert not book["output"].exists()
+
+
+@pytest.mark.parametrize(
+    "bad", ["format", "duration", "title", "rate", "short", "language"]
+)
+def test_reject_bad_container(book, monkeypatch, bad):
+    real = subprocess.run
+
+    def corrupt(args, **kw):
+        result = real(args, **kw)
+        if args[0] == "ffprobe":
+            data = json.loads(result.stdout)
+            fmt = data.setdefault("format", {})
+            audio = next(s for s in data["streams"] if s["codec_type"] == "audio")
+            if bad == "format":
+                fmt["format_name"] = "matroska"
+            if bad == "duration":
+                fmt["duration"] = "1.0"
+            if bad == "title":
+                fmt.setdefault("tags", {})["title"] = "wrong"
+            if bad == "rate":
+                audio["sample_rate"] = "44100"
+            if bad == "short":
+                audio["duration"] = float(audio["duration"]) - 0.04
+            if bad == "language":
+                audio["tags"]["language"] = "eng"
+            result.stdout = json.dumps(data).encode()
+        return result
+
+    monkeypatch.setattr(subprocess, "run", corrupt)
+    with pytest.raises(RuntimeError, match="ffprobe"):
+        mux.encode(**book)
+    assert not book["output"].exists()
+
+
+def test_truncated_mp4_never_published(book, monkeypatch):
+    book["markers"] = []
+    stream = mux._stream
+
+    def truncate(command, parts, log):
+        stream(command, parts, log)
+        with open(command[-1], "r+b") as file:
+            file.truncate(file.seek(0, 2) - 1)
+
+    monkeypatch.setattr(mux, "_stream", truncate)
+    with pytest.raises(RuntimeError):
+        mux.encode(**book)
+    assert not book["output"].exists()
+
+
 def test_book(book):
     mux.encode(**book)
     data = probe(book["output"])

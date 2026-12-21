@@ -1,6 +1,5 @@
 import hashlib
 import io
-import urllib.request
 
 import pytest
 
@@ -34,7 +33,7 @@ def local(monkeypatch):
         assert voices._REV in url
         return io.BytesIO(data[int(url.endswith(".json"))])
 
-    monkeypatch.setattr(urllib.request, "urlopen", response)
+    monkeypatch.setattr(voices, "_open", response)
     return data
 
 

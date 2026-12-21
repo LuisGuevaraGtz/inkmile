@@ -3,9 +3,13 @@
 import hashlib
 import json
 import math
+import stat
 import urllib.request
+from functools import lru_cache
+from http.client import HTTPException
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from threading import Lock
 
 _REV = "496a42ec36e99a5b544de784a102fbbb35b9967d"
 # SHA-256 of ONNX (LFS oid), then of the corresponding JSON bytes.
@@ -47,15 +51,50 @@ def _valid(path: Path, digest: str) -> bool:
         return hashlib.file_digest(f, "sha256").hexdigest() == digest
 
 
+_lock = Lock()
+
+
+def _limit(path):
+    return 65536 if path.suffix == ".json" else 64000000
+
+
+def _signature(path):
+    info = path.lstat()
+    if not stat.S_ISREG(info.st_mode) or not 0 < info.st_size <= _limit(path):
+        raise ValueError(
+            f"Invalid file or size: {path.name}. Download the voice again."
+        )
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+
+@lru_cache(maxsize=32)
+def _status(path, digest, signature):
+    return _valid(path, digest) and signature == _signature(path)
+
+
 def installed(root: Path, key: str) -> bool:
-    return key in _PINS and all(
-        _valid(p, d) for p, d in zip(_paths(root, key), _PINS[key], strict=True)
-    )
+    if key not in _PINS:
+        return False
+    try:
+        return all(
+            _status(p, d, _signature(p))
+            for p, d in zip(_paths(root.absolute(), key), _PINS[key], strict=True)
+        )
+    except (OSError, ValueError):
+        return False
+
+
+def _invalidate():
+    _status.cache_clear()
+    _model.cache_clear()
 
 
 def remove(root: Path, key: str) -> None:
-    for p in _paths(root, key):
-        p.unlink(missing_ok=True)
+    paths = _paths(root, key)
+    with _lock:
+        _invalidate()
+        for p in paths:
+            p.unlink(missing_ok=True)
 
 
 def download(root: Path, key: str) -> None:
@@ -65,42 +104,125 @@ def download(root: Path, key: str) -> None:
     locale, name, quality = key.split("-")
     base = f"https://huggingface.co/rhasspy/piper-voices/resolve/{_REV}/{locale[:2]}/{locale}/{name}/{quality}/"
     directory = paths[0].parent
-    directory.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(dir=directory) as temp:
-        for target, digest in zip(paths, _PINS[key], strict=True):
-            staged = Path(temp) / target.name
-            limit = 65536 if target.suffix == ".json" else 64000000
-            with (
-                urllib.request.urlopen(base + target.name, timeout=60) as response,
-                staged.open("wb") as f,
-            ):
-                while block := response.read(256 * 1024):
-                    if f.tell() + len(block) > limit:
-                        raise ValueError(f"Oversize: {target.name}")
-                    f.write(block)
-            if not _valid(staged, digest):
-                raise ValueError(f"SHA-256 mismatch: {target.name}")
-        for target in reversed(paths):
-            (Path(temp) / target.name).replace(target)
+    try:
+        directory.mkdir(parents=True, exist_ok=True)
+        with TemporaryDirectory(dir=directory) as temp:
+            stage = Path(temp)
+            for target, digest in zip(paths, _PINS[key], strict=True):
+                _fetch(base + target.name, stage / target.name, digest)
+            with _lock:
+                _invalidate()
+                _publish(stage, *paths)
+    except (OSError, HTTPException) as exc:
+        raise OSError(
+            f"Cannot install {key}: {exc}. Check connection, disk space and permissions."
+        ) from exc
+
+
+class SecureRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not newurl.startswith("https://"):
+            raise ValueError("Unsafe download redirect")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _open(url, timeout):
+    if not url.startswith("https://"):
+        raise ValueError("HTTPS required")
+    return urllib.request.build_opener(SecureRedirect()).open(url, timeout=timeout)
+
+
+def _fetch(url, staged, digest):
+    limit = _limit(staged)
+    with _open(url, timeout=60) as response:
+        if not getattr(response, "url", url).startswith("https://"):
+            raise ValueError(f"Unsafe download redirect: {staged.name}")
+        length = getattr(response, "headers", {}).get("Content-Length")
+        if length is not None:
+            if not length.isascii() or not length.isdecimal() or len(length) > 20:
+                raise ValueError(f"Invalid Content-Length: {staged.name}")
+            if int(length) > limit:
+                raise ValueError(f"Oversize: {staged.name}")
+        with staged.open("xb") as f:
+            while block := response.read(256 * 1024):
+                if f.tell() + len(block) > limit:
+                    raise ValueError(f"Oversize: {staged.name}")
+                f.write(block)
+            if length is not None and f.tell() != int(length):
+                raise ValueError(
+                    f"Content-Length mismatch: {staged.name}. Retry download."
+                )
+    if not _valid(staged, digest):
+        raise ValueError(f"SHA-256 mismatch: {staged.name}. Download rejected.")
+
+
+def _publish(stage, model, config):
+    # Publish the model last; restore the previous config if either rename fails.
+    backup = stage / "previous"
+    had_config = config.is_file() or config.is_symlink()
+    if had_config:
+        config.replace(backup)
+    try:
+        (stage / config.name).replace(config)
+        (stage / model.name).replace(model)
+    except OSError:
+        if had_config:
+            backup.replace(config)
+        elif config.is_file():
+            config.unlink()
+        raise
+
+
+def _verified(path, digest):
+    # ORT receives the exact bytes verified, not a path it could reopen.
+    with path.open("rb") as f:
+        data = f.read(_limit(path) + 1)
+    if hashlib.sha256(data).hexdigest() != digest:
+        raise ValueError(f"SHA-256 mismatch: {path.name}. Download the voice again.")
+    return data
+
+
+@lru_cache(maxsize=1)
+def _model(paths, pins, signatures, threads):
+    import onnxruntime as ort
+    from piper_tts import PiperConfig, PiperVoice
+
+    model, config = paths
+    params = PiperConfig.from_dict(json.loads(_verified(config, pins[1])))
+    options = ort.SessionOptions()
+    options.intra_op_num_threads = threads
+    options.inter_op_num_threads = 1
+    session = ort.InferenceSession(
+        _verified(model, pins[0]),
+        sess_options=options,
+        providers=["CPUExecutionProvider"],
+    )
+    if signatures != tuple(map(_signature, paths)):
+        raise ValueError(
+            f"{model.name} or its configuration changed while loading. Retry."
+        )
+    return PiperVoice(session=session, config=params, download_dir=model.parent), params
 
 
 def load(root: Path, key: str, speed: float, threads: int):
     if not math.isfinite(speed) or speed <= 0 or threads < 1:
         raise ValueError("Invalid speed or threads")
-    model, config = _paths(root, key)
-    if not installed(root, key):
-        raise ValueError(f"{key}: missing files or SHA-256 mismatch")
-    import onnxruntime as ort
-    from piper_tts import PiperConfig, PiperVoice, SynthesisConfig
+    paths = _paths(root.absolute(), key)
+    with _lock:
+        try:
+            voice, params = _model(
+                paths, _PINS[key], tuple(map(_signature, paths)), threads
+            )
+        except OSError as exc:
+            _model.cache_clear()
+            raise ValueError(
+                f"{key}: missing or unreadable files. Download the voice again. ({exc})"
+            ) from exc
+        except ValueError:
+            _model.cache_clear()
+            raise
+    from piper_tts import SynthesisConfig
 
-    options = ort.SessionOptions()
-    options.intra_op_num_threads = threads
-    options.inter_op_num_threads = 1
-    session = ort.InferenceSession(
-        str(model), sess_options=options, providers=["CPUExecutionProvider"]
-    )
-    params = PiperConfig.from_dict(json.loads(config.read_bytes()))
-    voice = PiperVoice(session=session, config=params, download_dir=model.parent)
     settings = SynthesisConfig(length_scale=params.length_scale / speed)
 
     def speak(text: str) -> bytes:
