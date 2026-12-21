@@ -1,0 +1,10 @@
+beautifulsoup4==4.15.0
+defusedxml==0.7.1
+markdown==3.11.4
+onnxruntime==1.32.0
+pillow==13.0.0
+piper-tts==1.9.2
+pypdf==7.4.2
+pypdfium2==5.15.2
+pyside6-addons==6.12.1
+striprtf==0.0.35
