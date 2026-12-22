@@ -1,34 +1,114 @@
-name: Paquetes manuales
+name: Installer candidates
 on:
   workflow_dispatch:
+    inputs:
+      draft:
+        description: 'Stage a new draft after licensing review (manual publication only)'
+        required: true
+        type: boolean
+        default: false
 permissions:
   contents: read
+concurrency:
+  group: installer-candidates
+  cancel-in-progress: false
 jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main' && github.event.repository.private == false && github.repository == 'LuisGuevaraGtz/inkmile'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - id: version
+        run: python -c 'from distribution.build import VERSION; print("tag=v" + VERSION)' >> "$GITHUB_OUTPUT"
+      - if: inputs.draft
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$TAG" --target "$GITHUB_SHA" --draft --prerelease --title "InkMile $TAG" --notes "INCOMPLETE. Do not publish until checksums and both tests pass."
   package:
-    if: github.ref_name == github.event.repository.default_branch
+    needs: prepare
+    permissions:
+      contents: write
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: Windows
-            target: installer
-          - os: Linux
-            target: appimage
-    runs-on: [self-hosted, inkmile-build, X64, '${{ matrix.os }}']
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     env:
       QT_QPA_PLATFORM: offscreen
+      PYTHONUTF8: '1'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - run: python -c "import sys; assert sys.version_info[:2] == (3, 11)"
-      - run: python -m pip install --no-index -r dev.txt
-      - run: python -m pip check
-      - run: python -m pytest
-      - run: python distribution/build.py ${{ matrix.target }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
-          name: InkMile-${{ matrix.os }}
-          path: dist/${{ matrix.target }}/
-          if-no-files-found: error
-          retention-days: 7
+          python-version: '3.11'
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libxkbcommon0 libgl1 libxcb-cursor0 libpulse0 squashfs-tools
+      - run: python -m pip install --only-binary=":all:" --require-hashes -r distribution/online.lock
+      - run: python distribution/media.py
+      - run: python -m pip install -r dev.txt
+      - run: python -m pip check
+      - run: python -m ruff check .
+      - run: python -m ruff format --check .
+      - run: python -m pytest -q --tb=short
+      - run: python main.py --smoke
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install nsis -y --no-progress
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "${env:ProgramFiles(x86)}\NSIS" >> $env:GITHUB_PATH
+      - name: Download test voices with pinned SHA-256
+        shell: bash
+        run: |
+          python -c 'from pathlib import Path; import voices; d=Path("ci-models"); voices.download(d,"es_MX-ald-medium"); voices.download(d,"en_US-ljspeech-medium")'
+          python -c 'from pathlib import Path; print("INKMILE_TEST_MODELS="+str(Path("ci-models").resolve()))' >> "$GITHUB_ENV"
+      - run: python -m pytest tests/test_live.py tests/test_mixed.py -q
+      - name: Build, launch twice and decode real narration
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python distribution/hosted.py
+      - if: inputs.draft
+        shell: bash
+        working-directory: dist/online
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          sha256sum --check SHA256SUMS
+          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true
+          mv SHA256SUMS "$RUNNER_OS.sha256"
+          gh release upload "$TAG" InkMile-* "$RUNNER_OS.sha256"
+  verify:
+    needs: [prepare, package]
+    if: inputs.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.prepare.outputs.tag }}
+    steps:
+      - run: |
+          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true
+          gh release download "$TAG"
+          test -s "InkMile-${TAG#v}-Setup.exe"
+          test -s "InkMile-${TAG#v}-x86_64.AppImage"
+          sort Linux.sha256 Windows.sha256 > SHA256SUMS
+          test "$(wc -l < SHA256SUMS)" = 2
+          sha256sum --check SHA256SUMS
+          gh release upload "$TAG" SHA256SUMS
+          gh release edit "$TAG" --notes "Both hosted smoke tests passed at $GITHUB_SHA. Online setup; unsigned alpha. Review licensing and release notes before publishing."

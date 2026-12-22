@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+set -eu
+umask 077
+app=$(cd -- "$(dirname -- "$0")" && pwd -P)
+key=$(sha256sum < "$app/online.lock" | cut -d ' ' -f1)
+base=${XDG_DATA_HOME:-$HOME/.local/share}/inkmile-runtime
+venv=$base/$key
+mkdir -p "$base"
+cd "$base"
+export UV_PYTHON_INSTALL_DIR=${UV_PYTHON_INSTALL_DIR:-$base/python}
+export UV_NO_CONFIG=1
+exec 9>setup.lock
+flock 9
+if [[ ! -f $venv/.ready || ! -x $venv/bin/python ]]; then
+    msg='InkMile: Download Python, speech and audio tools from GitHub and PyPI? / ¿Descargar componentes? (~400 MB)'
+    if [[ ${1:-} != --smoke ]]; then
+        if command -v zenity >/dev/null; then
+            zenity --question --text="$msg" || exit 1
+        elif command -v kdialog >/dev/null; then
+            kdialog --yesno "$msg" || exit 1
+        else
+            printf '%s [y/N] ' "$msg" >&2
+            read -r answer || exit 1
+            case $answer in y|Y|yes|Yes|s|S|si|sí) ;; *) exit 1 ;; esac
+        fi
+    fi
+    setup() {
+        "$app/uv" venv --allow-existing --managed-python --python 3.11.16 "$venv" &&
+        "$app/uv" pip sync --python "$venv/bin/python" --require-hashes --only-binary=:all: "$app/online.lock" &&
+        touch "$venv/.ready"
+    }
+    if ! setup >setup.log 2>&1; then
+        msg="InkMile: setup failed / instalación fallida. $base/setup.log"
+        printf '%s\n' "$msg" >&2
+        if command -v zenity >/dev/null; then zenity --error --text="$msg"; fi
+        exit 1
+    fi
+fi
+exec 9>&-
+exec "$venv/bin/python" -IB "$app/start.py" "$@"

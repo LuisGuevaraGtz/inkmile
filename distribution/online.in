@@ -1,0 +1,2 @@
+-r ../requirements.txt
+ffmpeg-binaries==1.1.0
