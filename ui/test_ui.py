@@ -244,12 +244,15 @@ def test_compact_keyboard(window):
 
     w = window
     w.add_paths(["a.txt", "b.txt"])
+    # Native styles give the sidebar different minimum widths.
+    w.table.setFixedWidth(550)
     w.resize(850, 600)
     QApplication.processEvents()
     assert w.table.isColumnHidden(4)
     w.table.setFocus()
     QTest.keyClick(w.table, Qt.Key_Up, Qt.AltModifier)
     wait(lambda: w.store.data[0]["id"] == "b")
+    w.table.setFixedWidth(720)
     w.resize(1120, 740)
     QApplication.processEvents()
     assert not w.table.isColumnHidden(4)

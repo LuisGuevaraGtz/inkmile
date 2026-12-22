@@ -100,7 +100,7 @@ def verify(book):
 
 def smoke(asset, temp):
     models = Path(os.environ["INKMILE_TEST_MODELS"]).resolve()
-    install = temp / "InkMile test"
+    install = temp / "InkMileTest"
     if WIN:
         run(asset, "/S", f"/D={install}", cwd=temp)
         command = ["cmd.exe", "/d", "/c", "InkMile.cmd", "--smoke"]
