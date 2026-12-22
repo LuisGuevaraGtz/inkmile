@@ -5,13 +5,15 @@ import sysconfig
 from pathlib import Path
 
 
-def binaries():
+def binaries(windows=os.name == "nt"):
     folder = Path(sysconfig.get_path("purelib")) / "ffmpeg/binaries"
+    if windows:
+        folder /= "bin"
     for name in ("ffmpeg", "ffprobe"):
-        file = folder / (name + (".exe" if os.name == "nt" else ""))
+        file = folder / (name + (".exe" if windows else ""))
         if not file.is_file():
             raise FileNotFoundError(file)
-        if os.name != "nt" and not os.access(file, os.X_OK):
+        if not windows and not os.access(file, os.X_OK):
             file.chmod(0o755)
     return folder
 
