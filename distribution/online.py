@@ -15,6 +15,8 @@ def stage(dest):
         shutil.copy(ROOT / name, dest)
     for name in ["online.lock", "start.py", "media.py", "UV-LICENSE"]:
         shutil.copy(D / name, dest)
+    shutil.copy(D / "RELINK.md", dest)
+    shutil.copytree(D / "notices", dest / "notices")
     for package in ["extractors", "mux", "voices", "ui"]:
         (dest / package).mkdir()
         for file in (ROOT / package).glob("*.py"):
@@ -65,9 +67,9 @@ def build():
             shutil.copy(D / "AppRun", folder)
             (folder / "AppRun").chmod(0o755)
             folder.chmod(0o755)
-            for ext in ("desktop", "svg"):
+            for ext in ("desktop", "png"):
                 shutil.copy(D / f"inkmile.{ext}", folder)
-            (folder / ".DirIcon").symlink_to("inkmile.svg")
+            (folder / ".DirIcon").symlink_to("inkmile.png")
             subprocess.run(
                 [
                     "appimagetool",

@@ -17,5 +17,7 @@ def test_online_payload(tmp_path):
     stage(tmp_path)
     assert (tmp_path / "main.py").exists()
     assert (tmp_path / "online.lock").exists()
+    assert (tmp_path / "notices/LGPL2.txt").is_file()
+    assert (tmp_path / "RELINK.md").is_file()
     assert not list(tmp_path.rglob("test_*.py"))
     assert not list(tmp_path.rglob("*.onnx*"))
